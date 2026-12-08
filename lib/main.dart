@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/storage/theme_preferences.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/home_screen.dart';
+import 'data/database/app_database.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,12 @@ Future<void> main() async {
       onThemeChanged: themePreferences.saveTheme,
     ),
   );
+
+  try {
+    await AppDatabase.instance.database;
+  } catch (error) {
+    debugPrint('Error al inicializar SQLite: $error');
+  }
 }
 
 class MiLibreroApp extends StatefulWidget {
