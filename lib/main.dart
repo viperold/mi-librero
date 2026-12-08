@@ -3,6 +3,7 @@ import 'core/storage/theme_preferences.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/home_screen.dart';
 import 'data/database/app_database.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,9 +19,11 @@ Future<void> main() async {
   }
 
   runApp(
-    MiLibreroApp(
-      initialThemeMode: savedTheme,
-      onThemeChanged: themePreferences.saveTheme,
+    ProviderScope(
+      child: MiLibreroApp(
+        initialThemeMode: savedTheme,
+        onThemeChanged: themePreferences.saveTheme,
+      ),
     ),
   );
 
