@@ -337,4 +337,111 @@ void main() {
       );
     });
   });
+
+  test('Edita el libro conservando sus ejemplares', () async {
+    final book = await createOwnedBook();
+
+    await db.insert(DatabaseSchema.bookCopies, {
+      'book_id': book.id,
+      'publisher': 'Editorial de prueba',
+      'pages': 320,
+    });
+
+    final updated = await repository.updateBookInformation(
+      id: book.id,
+      title: '  El Hobbit revisado  ',
+      author: 'J. R. R. Tolkien',
+      genre: 'Fantasía',
+      notes: 'Libro editado.',
+      readingStatus: ReadingStatus.read,
+      rating: 9.5,
+    );
+
+    expect(updated.id, book.id);
+    expect(updated.shelfId, book.shelfId);
+    expect(updated.registeredAt, book.registeredAt);
+    expect(updated.migratedAt, book.migratedAt);
+    expect(updated.ownershipStatus, book.ownershipStatus);
+
+    expect(updated.title, 'El Hobbit revisado');
+    expect(updated.genre, 'Fantasía');
+    expect(updated.notes, 'Libro editado.');
+    expect(updated.isRead, isTrue);
+    expect(updated.rating, 9.5);
+
+    final copies = await db.query(
+      DatabaseSchema.bookCopies,
+      where: 'book_id = ?',
+      whereArgs: [book.id],
+    );
+
+    expect(copies.length, 1);
+    expect(copies.single['pages'], 320);
+  });
+
+  test('No modifica el libro si la edición es inválida', () async {
+    final book = await createOwnedBook();
+
+    await expectLater(
+      repository.updateBookInformation(
+        id: book.id,
+        title: 'Nuevo título',
+        author: 'Nuevo autor',
+        readingStatus: ReadingStatus.read,
+        rating: 11,
+      ),
+      throwsArgumentError,
+    );
+
+    final saved = await repository.getById(book.id);
+
+    expect(saved?.title, book.title);
+    expect(saved?.author, book.author);
+    expect(saved?.readingStatus, ReadingStatus.pending);
+    expect(saved?.rating, isNull);
+  });
+
+  test('Edita libros deseados sin datos de lectura', () async {
+    final book = await createWishlistBook();
+
+    final updated = await repository.updateBookInformation(
+      id: book.id,
+      title: 'Dune revisado',
+      author: 'Frank Herbert',
+      notes: 'Quiero comprarlo.',
+      readingStatus: null,
+      rating: null,
+    );
+
+    expect(updated.title, 'Dune revisado');
+    expect(updated.isOwned, isFalse);
+    expect(updated.readingStatus, isNull);
+    expect(updated.rating, isNull);
+
+    await expectLater(
+      repository.updateBookInformation(
+        id: book.id,
+        title: 'Dune',
+        author: 'Frank Herbert',
+        readingStatus: ReadingStatus.read,
+        rating: 9.0,
+      ),
+      throwsArgumentError,
+    );
+
+    expect((await repository.getById(book.id))?.title, 'Dune revisado');
+  });
+
+  test('Rechaza editar un libro inexistente', () async {
+    await expectLater(
+      repository.updateBookInformation(
+        id: 999,
+        title: 'Libro',
+        author: 'Autor',
+        readingStatus: null,
+        rating: null,
+      ),
+      throwsStateError,
+    );
+  });
 }

@@ -6,6 +6,8 @@ import '../models/book_copy.dart';
 import '../providers/database_provider.dart';
 import '../providers/library_providers.dart';
 
+import 'book_edit_screen.dart';
+
 class BookDetailScreen extends ConsumerWidget {
   final int bookId;
 
@@ -278,12 +280,41 @@ class BookDetailScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _openEditScreen(BuildContext context, Book book) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(builder: (context) => BookEditScreen(book: book)),
+    );
+
+    if (!context.mounted || saved != true) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Cambios guardados correctamente.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bookAsync = ref.watch(bookByIdProvider(bookId));
+    final currentBook = bookAsync.asData?.value;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Detalle del libro')),
+      appBar: AppBar(
+        title: const Text('Detalle del libro'),
+
+        actions: [
+          if (currentBook != null)
+            IconButton(
+              tooltip: 'Editar libro',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () {
+                _openEditScreen(context, currentBook);
+              },
+            ),
+        ],
+      ),
 
       body: bookAsync.when(
         skipLoadingOnRefresh: false,

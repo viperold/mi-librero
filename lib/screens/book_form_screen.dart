@@ -6,6 +6,8 @@ import '../models/shelf.dart';
 import '../providers/library_providers.dart';
 import '../providers/service_providers.dart';
 
+import '../core/validation/book_form_validators.dart';
+
 class BookFormScreen extends ConsumerStatefulWidget {
   final int initialShelfId;
 
@@ -81,50 +83,6 @@ class _BookFormScreenState extends ConsumerState<BookFormScreen> {
       case ShelfType.custom:
         return _customOwnership;
     }
-  }
-
-  String? _requiredValidator(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Este campo es obligatorio.';
-    }
-
-    return null;
-  }
-
-  String? _pagesValidator(String? value) {
-    final text = value?.trim() ?? '';
-
-    if (text.isEmpty) {
-      return null;
-    }
-
-    final pages = int.tryParse(text);
-
-    if (pages == null || pages <= 0) {
-      return 'Ingresa una cantidad de páginas válida.';
-    }
-
-    return null;
-  }
-
-  String? _ratingValidator(String? value) {
-    final text = value?.trim() ?? '';
-
-    if (text.isEmpty) {
-      return null;
-    }
-
-    final rating = double.tryParse(text.replaceAll(',', '.'));
-
-    if (rating == null || !rating.isFinite || rating < 1 || rating > 10) {
-      return 'Ingresa una clasificación entre 1 y 10.';
-    }
-
-    if (!RegExp(r'^\d{1,2}([.,]\d)?$').hasMatch(text)) {
-      return 'Utiliza como máximo un decimal.';
-    }
-
-    return null;
   }
 
   // Construye un campo reutilizable.
@@ -312,14 +270,14 @@ class _BookFormScreenState extends ConsumerState<BookFormScreen> {
               id: 'bookTitle',
               label: 'Título *',
               controller: _titleController,
-              validator: _requiredValidator,
+              validator: BookFormValidators.requiredText,
             ),
 
             _buildField(
               id: 'bookAuthor',
               label: 'Autor *',
               controller: _authorController,
-              validator: _requiredValidator,
+              validator: BookFormValidators.requiredText,
             ),
 
             _buildField(
@@ -441,7 +399,7 @@ class _BookFormScreenState extends ConsumerState<BookFormScreen> {
                 id: 'bookRating',
                 label: 'Clasificación (1 a 10)',
                 controller: _ratingController,
-                validator: _ratingValidator,
+                validator: BookFormValidators.rating,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -489,7 +447,7 @@ class _BookFormScreenState extends ConsumerState<BookFormScreen> {
               label: 'Cantidad de páginas',
               controller: _pagesController,
               keyboardType: TextInputType.number,
-              validator: _pagesValidator,
+              validator: BookFormValidators.pages,
             ),
 
             if (isOwned) ...[
