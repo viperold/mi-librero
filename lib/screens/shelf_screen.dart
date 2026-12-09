@@ -6,6 +6,7 @@ import '../providers/database_provider.dart';
 import '../providers/library_providers.dart';
 
 import 'book_form_screen.dart';
+import 'book_detail_screen.dart';
 
 class ShelfScreen extends ConsumerWidget {
   final int shelfId;
@@ -107,6 +108,9 @@ class ShelfScreen extends ConsumerWidget {
             ),
 
             isThreeLine: true,
+            trailing: const Icon(Icons.chevron_right),
+
+            onTap: () => _openBookDetail(context, book),
           ),
         );
       },
@@ -127,6 +131,15 @@ class ShelfScreen extends ConsumerWidget {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Libro guardado correctamente.')),
+    );
+  }
+
+  void _openBookDetail(BuildContext context, Book book) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) => BookDetailScreen(bookId: book.id),
+      ),
     );
   }
 
