@@ -8,6 +8,8 @@ import 'package:mi_librero/main.dart';
 import 'package:mi_librero/models/shelf.dart';
 import 'package:mi_librero/providers/library_providers.dart';
 
+import 'package:mi_librero/models/book.dart';
+
 List<Shelf> _testShelves() {
   return [
     Shelf(
@@ -34,6 +36,10 @@ Widget _testApp({
     overrides: [
       shelvesProvider.overrideWith((ref) {
         return loadShelves?.call() ?? Future.value(_testShelves());
+      }),
+
+      booksByShelfProvider.overrideWith((ref, shelfId) async {
+        return <Book>[];
       }),
     ],
     child: app,

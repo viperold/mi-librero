@@ -15,7 +15,9 @@ class HomeScreen extends ConsumerWidget {
   void _openShelf(BuildContext context, Shelf shelf) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => ShelfScreen(title: shelf.name)),
+      MaterialPageRoute(
+        builder: (context) => ShelfScreen(shelfId: shelf.id, title: shelf.name),
+      ),
     );
   }
 
