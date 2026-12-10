@@ -128,6 +128,8 @@ class BookRepository {
   }
 
   // Crea un libro.
+
+  // Crea un libro.
   Future<Book> create({
     required int shelfId,
     required String title,
@@ -137,6 +139,7 @@ class BookRepository {
     String? notes,
     ReadingStatus? readingStatus,
     double? rating,
+    Transaction? transaction,
   }) async {
     final book = Book(
       id: 0,
@@ -151,7 +154,7 @@ class BookRepository {
       rating: rating,
     );
 
-    return _db.transaction((txn) async {
+    Future<Book> insert(Transaction txn) async {
       await _validateShelf(txn, book.shelfId, book.ownershipStatus);
 
       final id = await txn.insert(DatabaseSchema.books, {
@@ -168,7 +171,13 @@ class BookRepository {
       });
 
       return _requireBook(txn, id);
-    });
+    }
+
+    if (transaction != null) {
+      return insert(transaction);
+    }
+
+    return _db.transaction(insert);
   }
 
   // Actualiza la información general del libro.
@@ -286,6 +295,51 @@ class BookRepository {
         where: 'id = ?',
         whereArgs: [id],
       );
+    });
+  }
+
+  // Actualiza conjuntamente la información del libro.
+  Future<Book> updateBookInformation({
+    required int id,
+    required String title,
+    required String author,
+    String? genre,
+    String? notes,
+    required ReadingStatus? readingStatus,
+    required double? rating,
+  }) async {
+    return _db.transaction((txn) async {
+      final original = await _requireBook(txn, id);
+
+      final updated = Book(
+        id: original.id,
+        shelfId: original.shelfId,
+        title: title.trim(),
+        author: author.trim(),
+        genre: _cleanOptional(genre),
+        notes: _cleanOptional(notes),
+        registeredAt: original.registeredAt,
+        migratedAt: original.migratedAt,
+        ownershipStatus: original.ownershipStatus,
+        readingStatus: readingStatus,
+        rating: rating,
+      );
+
+      await txn.update(
+        DatabaseSchema.books,
+        {
+          'title': updated.title,
+          'author': updated.author,
+          'genre': updated.genre,
+          'notes': updated.notes,
+          'reading_status': updated.readingStatus?.name,
+          'rating': updated.rating,
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+
+      return _requireBook(txn, id);
     });
   }
 

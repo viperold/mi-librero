@@ -139,6 +139,7 @@ class BookCopyRepository {
     String? coverPath,
     DateTime? acquiredAt,
     String? notes,
+    Transaction? transaction,
   }) async {
     final copy = BookCopy(
       id: 0,
@@ -153,13 +154,19 @@ class BookCopyRepository {
       notes: _cleanOptional(notes),
     );
 
-    return _db.transaction((txn) async {
+    Future<BookCopy> insert(Transaction txn) async {
       await _validateBook(txn, copy);
 
       final id = await txn.insert(DatabaseSchema.bookCopies, _toMap(copy));
 
       return _requireCopy(txn, id);
-    });
+    }
+
+    if (transaction != null) {
+      return insert(transaction);
+    }
+
+    return _db.transaction(insert);
   }
 
   // Actualiza la información de un ejemplar.

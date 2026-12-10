@@ -5,6 +5,9 @@ import '../models/book.dart';
 import '../providers/database_provider.dart';
 import '../providers/library_providers.dart';
 
+import 'book_form_screen.dart';
+import 'book_detail_screen.dart';
+
 class ShelfScreen extends ConsumerWidget {
   final int shelfId;
   final String title;
@@ -105,9 +108,46 @@ class ShelfScreen extends ConsumerWidget {
             ),
 
             isThreeLine: true,
+            trailing: const Icon(Icons.chevron_right),
+
+            onTap: () => _openBookDetail(context, book),
           ),
         );
       },
+    );
+  }
+
+  Future<void> _openBookForm(BuildContext context) async {
+    final book = await Navigator.push<Book>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => BookFormScreen(initialShelfId: shelfId),
+      ),
+    );
+
+    if (!context.mounted || book == null) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Libro guardado correctamente.')),
+    );
+  }
+
+  Future<void> _openBookDetail(BuildContext context, Book book) async {
+    final deleted = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (context) => BookDetailScreen(bookId: book.id),
+      ),
+    );
+
+    if (!context.mounted || deleted != true) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Libro eliminado correctamente.')),
     );
   }
 
@@ -119,6 +159,12 @@ class ShelfScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
+
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Agregar libro',
+        onPressed: () => _openBookForm(context),
+        child: const Icon(Icons.add),
+      ),
 
       body: booksAsync.when(
         skipLoadingOnRefresh: false,
