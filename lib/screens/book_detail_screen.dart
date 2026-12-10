@@ -7,11 +7,23 @@ import '../providers/database_provider.dart';
 import '../providers/library_providers.dart';
 
 import 'book_edit_screen.dart';
+import '../providers/repository_providers.dart';
 
-class BookDetailScreen extends ConsumerWidget {
+class BookDetailScreen extends ConsumerStatefulWidget {
   final int bookId;
 
   const BookDetailScreen({super.key, required this.bookId});
+
+  @override
+  ConsumerState<BookDetailScreen> createState() {
+    return _BookDetailScreenState();
+  }
+}
+
+class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
+  bool _deleting = false;
+
+  int get bookId => widget.bookId;
 
   // Formatea las fechas para mostrarlas al usuario.
   String _formatDate(DateTime? date) {
@@ -34,6 +46,106 @@ class BookDetailScreen extends ConsumerWidget {
     }
 
     return '${rating.toStringAsFixed(1).replaceAll('.', ',')}/10';
+  }
+
+  Future<void> _deleteBook(Book book) async {
+    if (_deleting) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          icon: Icon(
+            Icons.delete_outline,
+            color: Theme.of(dialogContext).colorScheme.error,
+          ),
+
+          title: const Text('¿Eliminar libro?'),
+
+          content: Text(
+            'Se eliminará "${book.title}" y todos '
+            'sus ejemplares asociados.\n\n'
+            'Esta acción no se puede deshacer.',
+          ),
+
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Cancelar'),
+            ),
+
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+
+              child: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || confirmed != true || _deleting) {
+      return;
+    }
+
+    setState(() {
+      _deleting = true;
+    });
+
+    try {
+      final repository = await ref.read(bookRepositoryProvider.future);
+
+      if (!mounted) {
+        return;
+      }
+
+      await repository.delete(book.id);
+
+      if (!mounted) {
+        return;
+      }
+
+      // Actualiza las consultas relacionadas.
+      ref.invalidate(booksProvider);
+
+      ref.invalidate(booksByShelfProvider(book.shelfId));
+
+      ref.invalidate(bookByIdProvider(book.id));
+
+      ref.invalidate(copiesByBookProvider(book.id));
+
+      setState(() {
+        _deleting = false;
+      });
+
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _deleting = false;
+      });
+
+      debugPrint('Error al eliminar libro: $error');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo eliminar el libro.')),
+      );
+    }
   }
 
   // Construye un campo de información reutilizable.
@@ -296,68 +408,110 @@ class BookDetailScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final bookAsync = ref.watch(bookByIdProvider(bookId));
+
     final currentBook = bookAsync.asData?.value;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Detalle del libro'),
+    return PopScope(
+      canPop: !_deleting,
 
-        actions: [
-          if (currentBook != null)
-            IconButton(
-              tooltip: 'Editar libro',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () {
-                _openEditScreen(context, currentBook);
-              },
-            ),
-        ],
-      ),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Detalle del libro'),
 
-      body: bookAsync.when(
-        skipLoadingOnRefresh: false,
+          automaticallyImplyLeading: !_deleting,
 
-        loading: () {
-          return const Center(child: CircularProgressIndicator());
-        },
+          actions: [
+            if (currentBook != null) ...[
+              IconButton(
+                tooltip: 'Editar libro',
 
-        error: (error, stackTrace) {
-          return Center(
-            child: _buildError(context, 'No se pudo cargar el libro.', () {
-              ref.invalidate(databaseProvider);
+                icon: const Icon(Icons.edit_outlined),
 
-              ref.invalidate(bookByIdProvider(bookId));
-            }),
-          );
-        },
+                onPressed: _deleting
+                    ? null
+                    : () {
+                        _openEditScreen(context, currentBook);
+                      },
+              ),
 
-        data: (book) {
-          if (book == null) {
-            return const Center(child: Text('El libro no existe.'));
-          }
+              IconButton(
+                tooltip: 'Eliminar libro',
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(context, book),
+                icon: Icon(
+                  Icons.delete_outline,
+                  color: Theme.of(context).colorScheme.error,
+                ),
 
-                const SizedBox(height: 24),
+                onPressed: _deleting ? null : () => _deleteBook(currentBook),
+              ),
+            ],
+          ],
+        ),
 
-                _buildBookInformation(context, book),
+        body: _deleting
+            ? const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
 
-                const SizedBox(height: 24),
+                    SizedBox(height: 16),
 
-                _buildCopies(context, ref, book),
+                    Text('Eliminando libro...'),
+                  ],
+                ),
+              )
+            : bookAsync.when(
+                skipLoadingOnRefresh: false,
 
-                const SizedBox(height: 24),
-              ],
-            ),
-          );
-        },
+                loading: () {
+                  return const Center(child: CircularProgressIndicator());
+                },
+
+                error: (error, stackTrace) {
+                  return Center(
+                    child: _buildError(
+                      context,
+                      'No se pudo cargar el libro.',
+                      () {
+                        ref.invalidate(databaseProvider);
+
+                        ref.invalidate(bookByIdProvider(bookId));
+                      },
+                    ),
+                  );
+                },
+
+                data: (book) {
+                  if (book == null) {
+                    return const Center(child: Text('El libro no existe.'));
+                  }
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+
+                      children: [
+                        _buildHeader(context, book),
+
+                        const SizedBox(height: 24),
+
+                        _buildBookInformation(context, book),
+
+                        const SizedBox(height: 24),
+
+                        _buildCopies(context, ref, book),
+
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+                  );
+                },
+              ),
       ),
     );
   }

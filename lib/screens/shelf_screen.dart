@@ -134,12 +134,20 @@ class ShelfScreen extends ConsumerWidget {
     );
   }
 
-  void _openBookDetail(BuildContext context, Book book) {
-    Navigator.push<void>(
+  Future<void> _openBookDetail(BuildContext context, Book book) async {
+    final deleted = await Navigator.push<bool>(
       context,
-      MaterialPageRoute<void>(
+      MaterialPageRoute<bool>(
         builder: (context) => BookDetailScreen(bookId: book.id),
       ),
+    );
+
+    if (!context.mounted || deleted != true) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Libro eliminado correctamente.')),
     );
   }
 
